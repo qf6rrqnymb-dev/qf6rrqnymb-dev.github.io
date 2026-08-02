@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Placeholder PWA icon (PLAN.md T9/Q8) — accent green background + a simple
+       open-ledger glyph, standing in for a real app icon until the user swaps
+       it out (README.md step 11 / PLAN.md U11). -->
+  <rect width="512" height="512" rx="96" fill="#3F6E64"/>
+  <g stroke="#F7F4ED" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M128 160 h256"/>
+    <path d="M128 160 v192 a16 16 0 0 0 16 16 h224 a16 16 0 0 0 16-16 v-192"/>
+    <path d="M256 160 v208"/>
+    <path d="M160 220 h64"/>
+    <path d="M160 268 h64"/>
+    <path d="M160 316 h64"/>
+    <path d="M288 220 h64"/>
+    <path d="M288 268 h64"/>
+    <path d="M288 316 h64"/>
+  </g>
+</svg>

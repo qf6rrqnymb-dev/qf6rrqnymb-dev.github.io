@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable variant: solid edge-to-edge background (no rounding — the OS
+       applies its own mask shape), glyph scaled/centered into the ~80% "safe
+       zone" so nothing important gets clipped by a circular/squircle mask. -->
+  <rect width="512" height="512" fill="#3F6E64"/>
+  <g transform="translate(96 96) scale(0.625)" stroke="#F7F4ED" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M128 160 h256"/>
+    <path d="M128 160 v192 a16 16 0 0 0 16 16 h224 a16 16 0 0 0 16-16 v-192"/>
+    <path d="M256 160 v208"/>
+    <path d="M160 220 h64"/>
+    <path d="M160 268 h64"/>
+    <path d="M160 316 h64"/>
+    <path d="M288 220 h64"/>
+    <path d="M288 268 h64"/>
+    <path d="M288 316 h64"/>
+  </g>
+</svg>
