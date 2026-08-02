@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { formatCurrency } from '../lib/currency';
 import { getErrorMessage } from '../lib/errors';
+import { filterEntriesByPayment, type EntryFilter } from '../domain/budget';
 import type { BudgetEntry } from '../types/domain';
+import { PAYMENT_TYPE_LABEL } from '../types/domain';
 import {
   useBudgetEntries,
   useBudgetPots,
@@ -29,6 +31,14 @@ const PERIOD_OPTIONS = [
   { value: '2', label: '2 เดือนก่อน' },
 ];
 
+// PLAN-v2-fixes.md T-A1 — labels reuse PAYMENT_TYPE_LABEL so the Thai strings
+// aren't duplicated in two places.
+const ENTRY_FILTER_OPTIONS = [
+  { value: 'all', label: 'ทั้งหมด' },
+  { value: 'cash', label: PAYMENT_TYPE_LABEL.cash },
+  { value: 'card', label: PAYMENT_TYPE_LABEL.card },
+] as const;
+
 export function BudgetPage() {
   const [periodOffset, setPeriodOffset] = useState(0);
   const { pots, isLoading, isError, error, setting, refetch } = useBudgetPots(periodOffset);
@@ -41,6 +51,9 @@ export function BudgetPage() {
   const [showAddEntry, setShowAddEntry] = useState(false);
   const [editingEntry, setEditingEntry] = useState<BudgetEntry | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  // PLAN-v2-fixes.md A3 — intentionally NOT reset when periodOffset changes,
+  // so the chosen filter survives switching between เดือนนี้/เดือนที่แล้ว/2เดือนก่อน.
+  const [entryFilter, setEntryFilter] = useState<EntryFilter>('all');
   // Only one form modal is ever open at a time on this page.
   const [formError, setFormError] = useState('');
   // Row-level entry deletes have no modal to keep open on failure — surfaced
@@ -53,6 +66,9 @@ export function BudgetPage() {
   const entriesInPeriod = (entriesQuery.data ?? []).filter(
     (e) => pots && e.entryDate >= pots.period.start && e.entryDate < pots.period.end,
   );
+  // Presentation-only filter (เงินสด/บัตร/ทั้งหมด) — never feeds back into
+  // computeBudgetPots(), so the rings/totals above stay unaffected (A1).
+  const visibleEntries = filterEntriesByPayment(entriesInPeriod, entryFilter);
 
   if (isLoading) {
     return (
@@ -124,14 +140,23 @@ export function BudgetPage() {
             value={String(periodOffset)}
             onChange={(v) => setPeriodOffset(Number(v))}
           />
+          <div className="mt-sm">
+            <SegmentedControl options={ENTRY_FILTER_OPTIONS} value={entryFilter} onChange={setEntryFilter} />
+          </div>
         </div>
 
         <div className="px-2xl">
           {entriesInPeriod.length === 0 ? (
             <EmptyState icon="chart-pie" title="ยังไม่มีรายการในรอบนี้" hint="" />
+          ) : visibleEntries.length === 0 ? (
+            <EmptyState
+              icon="chart-pie"
+              title={`ไม่มีรายการ${PAYMENT_TYPE_LABEL[entryFilter as 'cash' | 'card']}ในรอบนี้`}
+              hint='กด "ทั้งหมด" เพื่อดูรายการทุกประเภท'
+            />
           ) : (
             <div className="divide-y divide-ink-hairline">
-              {entriesInPeriod.map((entry) => (
+              {visibleEntries.map((entry) => (
                 <BudgetEntryRow
                   key={entry.id}
                   entry={entry}

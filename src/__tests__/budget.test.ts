@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bangkokDate } from '../lib/dates';
-import { computeBudgetPots, ringColorFor } from '../domain/budget';
+import { computeBudgetPots, filterEntriesByPayment, ringColorFor } from '../domain/budget';
 
 describe('ringColorFor — BudgetRingCard.swift:13-17', () => {
   it('>= 0.90 is always danger, regardless of base color', () => {
@@ -148,5 +148,34 @@ describe('computeBudgetPots — BudgetView.swift:31-74', () => {
     });
     expect(result.subscriptionFixedCost).toBe(0);
     expect(result.card.spent).toBe(250);
+  });
+});
+
+describe('filterEntriesByPayment — PLAN-v2-fixes.md T-A2/A6 (presentation-only filter)', () => {
+  const entries = [
+    { paymentType: 'cash' as const, name: 'กาแฟ' },
+    { paymentType: 'card' as const, name: 'เน็ตฟลิกซ์' },
+    { paymentType: 'cash' as const, name: 'ข้าวเที่ยง' },
+  ];
+
+  it("'all' returns every entry, unfiltered", () => {
+    expect(filterEntriesByPayment(entries, 'all')).toEqual(entries);
+  });
+
+  it("'cash' keeps only cash entries", () => {
+    const result = filterEntriesByPayment(entries, 'cash');
+    expect(result).toHaveLength(2);
+    expect(result.every((e) => e.paymentType === 'cash')).toBe(true);
+  });
+
+  it("'card' keeps only card entries", () => {
+    const result = filterEntriesByPayment(entries, 'card');
+    expect(result).toHaveLength(1);
+    expect(result[0]?.name).toBe('เน็ตฟลิกซ์');
+  });
+
+  it('an empty input array returns an empty array regardless of filter', () => {
+    expect(filterEntriesByPayment([], 'all')).toEqual([]);
+    expect(filterEntriesByPayment([], 'cash')).toEqual([]);
   });
 });

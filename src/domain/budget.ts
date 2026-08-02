@@ -2,7 +2,7 @@ import { formatShortDate } from '../lib/dates';
 import { currentPeriod, periodMonthsAgo, type Period } from '../lib/budgetPeriod';
 import { monthlyAmount } from './subscription';
 import { computePoolBalance } from './transfers';
-import type { BudgetEntry, Subscription, TransferEntry } from '../types/domain';
+import type { BudgetEntry, PaymentType, Subscription, TransferEntry } from '../types/domain';
 
 /** BudgetRingCard.swift:13-17 threshold colors. `base` is which non-alert color
  *  to fall back to (cash = accent/SlateGreen, card = ink/InkBrown per
@@ -101,4 +101,19 @@ export function computeBudgetPots(input: BudgetPotsInput): BudgetPots {
       percent: cardPercent,
     },
   };
+}
+
+export type EntryFilter = 'all' | PaymentType;
+
+/**
+ * กรองเฉพาะ "ลิสต์ที่แสดง" ในหน้า Budget เท่านั้น — ring/ยอดรวมยังคงคำนวณจาก
+ * entries ทั้งชุดใน computeBudgetPots() ตาม business logic เดิม
+ * (PLAN.md §1.3 / BudgetView.swift:31-74) — filter นี้เป็นเรื่อง presentation ล้วน
+ * (PLAN-v2-fixes.md T-A2 / D1).
+ */
+export function filterEntriesByPayment<T extends { paymentType: PaymentType }>(
+  entries: readonly T[],
+  filter: EntryFilter,
+): readonly T[] {
+  return filter === 'all' ? entries : entries.filter((e) => e.paymentType === filter);
 }
