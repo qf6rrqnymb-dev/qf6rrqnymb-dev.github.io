@@ -16,16 +16,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    // PLAN.md §0.5 — MUST be pkce, not the default implicit flow. Implicit flow
-    // returns the session token in the URL *fragment* (#access_token=...), which
-    // collides with HashRouter (which also uses # for routes). PKCE instead
-    // returns a `?code=...` query param, which sits before the `#` and never
-    // touches the router at all.
-    flowType: 'pkce',
-    detectSessionInUrl: true,
-    persistSession: true,
-    autoRefreshToken: true,
-  },
-});
+// Single-user app with no login (see PLAN.md decision log) — the anon key alone
+// talks to Postgres directly, RLS is disabled, and there is no auth session to
+// manage, so no `auth` options are needed here.
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);

@@ -1,6 +1,19 @@
--- SubTracker web — full schema (DDL + indexes + RLS).
--- Run this once, in full, in the Supabase SQL Editor on a fresh project.
--- Source of truth: PLAN.md §2 (/Users/shinememoonlight/dev/SubTracker/PLAN.md).
+-- SubTracker web — full schema (DDL + indexes).
+-- Run this once, in full, in the Supabase SQL Editor.
+-- Source of truth: PLAN.md (/Users/shinememoonlight/dev/SubTracker/PLAN.md) + its
+-- decision log addendum (single-user, no login — auth/RLS removed after initial
+-- ship; see git history for the earlier auth-based version of this file).
+--
+-- Single-user app, no login: anyone who has this URL can read/write everything
+-- via the public anon key. That's a deliberate, informed tradeoff (not an
+-- oversight) made to avoid running any auth/email infrastructure at all.
+--
+-- Safe to re-run: drops and recreates all 4 tables from scratch.
+
+drop table if exists budget_entries cascade;
+drop table if exists transfer_entries cascade;
+drop table if exists budget_settings cascade;
+drop table if exists subscriptions cascade;
 
 -- ============================================================================
 -- Tables
@@ -8,7 +21,6 @@
 
 create table subscriptions (
   id                 uuid primary key default gen_random_uuid(),
-  user_id            uuid not null references auth.users(id) on delete cascade,
   name               text not null,
   price              numeric(12,2) not null check (price > 0),
   frequency          text not null check (frequency in ('monthly','yearly')),
@@ -17,11 +29,11 @@ create table subscriptions (
   created_at         timestamptz not null default now()
 );
 
--- One row per user. `unique` on user_id is what makes the upsert-on-conflict in
--- src/data/budgetSettings.ts (getOrCreateBudgetSettings) atomic / race-free.
+-- Exactly one row, always at a fixed id (see SETTINGS_ROW_ID in
+-- src/data/budgetSettings.ts) — single-user app, so there's only ever one
+-- settings row and no user_id to key it by.
 create table budget_settings (
   id                 uuid primary key default gen_random_uuid(),
-  user_id            uuid not null unique references auth.users(id) on delete cascade,
   cash_monthly_limit numeric(12,2) not null default 8000,
   card_monthly_limit numeric(12,2) not null default 7000,
   reset_day          smallint not null default 1 check (reset_day between 1 and 31),
@@ -32,7 +44,6 @@ create table budget_settings (
 
 create table budget_entries (
   id           uuid primary key default gen_random_uuid(),
-  user_id      uuid not null references auth.users(id) on delete cascade,
   name         text not null,
   amount       numeric(12,2) not null check (amount > 0),
   payment_type text not null check (payment_type in ('cash','card')),
@@ -44,7 +55,6 @@ create table budget_entries (
 
 create table transfer_entries (
   id               uuid primary key default gen_random_uuid(),
-  user_id          uuid not null references auth.users(id) on delete cascade,
   name             text not null,
   amount           numeric(12,2) not null check (amount > 0),
   direction        text not null check (direction in ('incoming','outgoing')),
@@ -60,38 +70,12 @@ create table transfer_entries (
 -- Indexes
 -- ============================================================================
 
-create index on budget_entries   (user_id, entry_date desc);
-create index on transfer_entries (user_id, entry_date desc);
-create index on subscriptions    (user_id);
+create index on budget_entries   (entry_date desc);
+create index on transfer_entries (entry_date desc);
 
 -- ============================================================================
--- Row Level Security — every table gets FOUR separate policies, not `for all`.
--- UPDATE needs both `using` (which existing rows you may touch) and `with check`
--- (what the row must look like afterwards) — without `with check`, a user could
--- UPDATE a row they own and reassign it to another user_id.
+-- Row Level Security — intentionally NOT enabled. Single-user app with no
+-- login; the anon key (public, embedded in the JS bundle) is the only access
+-- path there is. Do not re-add `user_id`/RLS here without also bringing back
+-- an auth layer in src/lib/supabase.ts + src/App.tsx.
 -- ============================================================================
-
-alter table subscriptions    enable row level security;
-alter table budget_settings  enable row level security;
-alter table budget_entries   enable row level security;
-alter table transfer_entries enable row level security;
-
-create policy "subscriptions_select" on subscriptions for select using (auth.uid() = user_id);
-create policy "subscriptions_insert" on subscriptions for insert with check (auth.uid() = user_id);
-create policy "subscriptions_update" on subscriptions for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "subscriptions_delete" on subscriptions for delete using (auth.uid() = user_id);
-
-create policy "budget_settings_select" on budget_settings for select using (auth.uid() = user_id);
-create policy "budget_settings_insert" on budget_settings for insert with check (auth.uid() = user_id);
-create policy "budget_settings_update" on budget_settings for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "budget_settings_delete" on budget_settings for delete using (auth.uid() = user_id);
-
-create policy "budget_entries_select" on budget_entries for select using (auth.uid() = user_id);
-create policy "budget_entries_insert" on budget_entries for insert with check (auth.uid() = user_id);
-create policy "budget_entries_update" on budget_entries for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "budget_entries_delete" on budget_entries for delete using (auth.uid() = user_id);
-
-create policy "transfer_entries_select" on transfer_entries for select using (auth.uid() = user_id);
-create policy "transfer_entries_insert" on transfer_entries for insert with check (auth.uid() = user_id);
-create policy "transfer_entries_update" on transfer_entries for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "transfer_entries_delete" on transfer_entries for delete using (auth.uid() = user_id);

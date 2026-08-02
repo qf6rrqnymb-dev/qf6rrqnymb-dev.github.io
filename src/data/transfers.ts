@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { getCurrentUserId } from './session';
 import type { TransferEntryRow } from '../types/database';
 import type { TransferDirection, TransferEntry } from '../types/domain';
 
@@ -35,11 +34,9 @@ export interface TransferInput {
 }
 
 export async function createTransfer(input: TransferInput): Promise<TransferEntry> {
-  const userId = await getCurrentUserId();
   const { data, error } = await supabase
     .from('transfer_entries')
     .insert({
-      user_id: userId,
       name: input.name,
       amount: input.amount,
       direction: input.direction,

@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { getCurrentUserId } from './session';
 import type { SubscriptionRow } from '../types/database';
 import type { Frequency, Subscription } from '../types/domain';
 
@@ -34,11 +33,9 @@ export interface SubscriptionInput {
 }
 
 export async function createSubscription(input: SubscriptionInput): Promise<Subscription> {
-  const userId = await getCurrentUserId();
   const { data, error } = await supabase
     .from('subscriptions')
     .insert({
-      user_id: userId,
       name: input.name,
       price: input.price,
       frequency: input.frequency,

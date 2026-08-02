@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { getCurrentUserId } from './session';
 import type { BudgetEntryRow } from '../types/database';
 import type { BudgetCategory, BudgetEntry, PaymentType } from '../types/domain';
 
@@ -36,11 +35,9 @@ export interface BudgetEntryInput {
 }
 
 export async function createBudgetEntry(input: BudgetEntryInput): Promise<BudgetEntry> {
-  const userId = await getCurrentUserId();
   const { data, error } = await supabase
     .from('budget_entries')
     .insert({
-      user_id: userId,
       name: input.name,
       amount: input.amount,
       payment_type: input.paymentType,

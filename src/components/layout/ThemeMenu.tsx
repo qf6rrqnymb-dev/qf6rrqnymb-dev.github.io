@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { useThemeContext } from '../../hooks/ThemeContext';
-import { useAuth } from '../../hooks/useAuth';
-import { queryClient } from '../../main';
 import { Icon, type IconName } from '../ui/Icon';
 import type { AppTheme } from '../../hooks/useTheme';
 
@@ -14,25 +12,13 @@ const THEME_OPTIONS: { value: AppTheme; label: string; icon: IconName }[] = [
 
 /**
  * Ports the toolbar theme Menu present on all 3 tabs (DashboardView.swift:121,
- * BudgetView.swift:160, TransfersView.swift:91), plus the logout button PLAN.md
- * §0.4/§2 requires (T2 acceptance) — the Swift app had no logout concept since
- * there was no backend account to sign out of.
+ * BudgetView.swift:160, TransfersView.swift:91). No logout — single-user app
+ * with no login (PLAN.md decision log).
  */
 export function ThemeMenu() {
   const { theme, setTheme } = useThemeContext();
-  const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const current = THEME_OPTIONS.find((o) => o.value === theme) ?? THEME_OPTIONS[0]!;
-
-  async function handleLogout() {
-    setOpen(false);
-    try {
-      await signOut();
-      queryClient.clear(); // no stale data from this account should leak into the next login
-    } catch (err) {
-      console.error(err);
-    }
-  }
 
   return (
     <div className="relative">
@@ -68,14 +54,6 @@ export function ThemeMenu() {
                 {opt.label}
               </button>
             ))}
-            <div className="my-3xs border-t border-ink-hairline" />
-            <button
-              onClick={handleLogout}
-              className="flex w-full items-center gap-sm px-md py-xs text-left text-sm text-danger"
-            >
-              <Icon name="logout" size={16} />
-              ออกจากระบบ
-            </button>
           </div>
         </>
       )}

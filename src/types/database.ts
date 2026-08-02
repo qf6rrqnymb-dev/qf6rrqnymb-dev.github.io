@@ -19,7 +19,6 @@
  */
 export type SubscriptionRow = {
   id: string;
-  user_id: string;
   name: string;
   price: string; // numeric(12,2) — arrives as a string, see src/data/subscriptions.ts
   frequency: 'monthly' | 'yearly';
@@ -30,7 +29,6 @@ export type SubscriptionRow = {
 
 export type SubscriptionInsert = {
   id?: string;
-  user_id: string;
   name: string;
   price: number;
   frequency: 'monthly' | 'yearly';
@@ -41,7 +39,6 @@ export type SubscriptionInsert = {
 
 export type BudgetSettingRow = {
   id: string;
-  user_id: string;
   cash_monthly_limit: string;
   card_monthly_limit: string;
   reset_day: number;
@@ -51,7 +48,6 @@ export type BudgetSettingRow = {
 
 export type BudgetSettingInsert = {
   id?: string;
-  user_id: string;
   cash_monthly_limit: number;
   card_monthly_limit: number;
   reset_day: number;
@@ -61,7 +57,6 @@ export type BudgetSettingInsert = {
 
 export type BudgetEntryRow = {
   id: string;
-  user_id: string;
   name: string;
   amount: string;
   payment_type: 'cash' | 'card';
@@ -72,7 +67,6 @@ export type BudgetEntryRow = {
 
 export type BudgetEntryInsert = {
   id?: string;
-  user_id: string;
   name: string;
   amount: number;
   payment_type: 'cash' | 'card';
@@ -83,7 +77,6 @@ export type BudgetEntryInsert = {
 
 export type TransferEntryRow = {
   id: string;
-  user_id: string;
   name: string;
   amount: string;
   direction: 'incoming' | 'outgoing';
@@ -94,7 +87,6 @@ export type TransferEntryRow = {
 
 export type TransferEntryInsert = {
   id?: string;
-  user_id: string;
   name: string;
   amount: number;
   direction: 'incoming' | 'outgoing';

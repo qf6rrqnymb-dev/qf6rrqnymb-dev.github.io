@@ -1,6 +1,9 @@
 import { supabase } from '../lib/supabase';
-import { getCurrentUserId } from './session';
 import type { BudgetSettingRow } from '../types/database';
+
+// Single-user app, no auth — there is exactly one settings row, ever, and this
+// fixed id is how we find/create it (previously this was keyed off `user_id`).
+const SETTINGS_ROW_ID = '00000000-0000-0000-0000-000000000001';
 import type { BudgetSetting } from '../types/domain';
 
 function toDomain(row: BudgetSettingRow): BudgetSetting {
@@ -28,15 +31,16 @@ const DEFAULTS = {
  * Ports `ensureSettingExists` (Views/BudgetView.swift:261-264), but as an atomic
  * upsert-on-conflict rather than iOS's "check if empty, then insert" — two
  * concurrent first-loads (e.g. two tabs) could both pass the empty check and
- * insert a duplicate row; `on conflict (user_id) do nothing` makes this race-free
- * since budget_settings.user_id is `unique` (schema.sql).
+ * insert a duplicate row; `on conflict (id) do nothing` makes this race-free
+ * since SETTINGS_ROW_ID is always the same fixed id.
  */
 export async function getOrCreateBudgetSettings(): Promise<BudgetSetting> {
-  const userId = await getCurrentUserId();
-
   const { error: upsertError } = await supabase
     .from('budget_settings')
-    .upsert({ user_id: userId, ...DEFAULTS }, { onConflict: 'user_id', ignoreDuplicates: true });
+    .upsert(
+      { id: SETTINGS_ROW_ID, ...DEFAULTS },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
   if (upsertError) {
     throw new Error(`สร้างค่าตั้งต้นงบไม่สำเร็จ: ${upsertError.message}`);
   }
@@ -44,7 +48,7 @@ export async function getOrCreateBudgetSettings(): Promise<BudgetSetting> {
   const { data, error } = await supabase
     .from('budget_settings')
     .select('*')
-    .eq('user_id', userId)
+    .eq('id', SETTINGS_ROW_ID)
     .single();
   if (error || !data) {
     throw new Error(`โหลดค่าตั้งงบไม่สำเร็จ: ${error?.message ?? 'unknown error'}`);

@@ -12,16 +12,14 @@ if (!rootEl) {
   throw new Error('#root element not found in index.html');
 }
 
-// One shared QueryClient — logout calls queryClient.clear() (App.tsx) so no
-// stale data from the previous account lingers in cache after switching users.
+// One shared QueryClient for the whole app.
 export const queryClient = new QueryClient();
 
 createRoot(rootEl).render(
   <StrictMode>
     {/* HashRouter (not BrowserRouter): GitHub Pages user site has no server-side
         rewrite for client-side routes, and hash routes never hit the server on
-        refresh. This is why Supabase auth MUST use PKCE (see lib/supabase.ts) —
-        implicit flow's #access_token would collide with this router. */}
+        refresh. */}
     <HashRouter>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
