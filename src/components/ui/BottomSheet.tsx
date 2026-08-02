@@ -12,7 +12,7 @@ import { Icon } from './Icon';
 interface BottomSheetProps {
   /** Always-visible summary content. */
   collapsed: ReactNode;
-  /** Only rendered while expanded — mirrors "no leak while collapsed" (SummarySheetView.swift:84). */
+  /** Always rendered; visually hidden + inert while collapsed (D10). */
   expanded: ReactNode;
   isExpanded: boolean;
   onToggle: () => void;
