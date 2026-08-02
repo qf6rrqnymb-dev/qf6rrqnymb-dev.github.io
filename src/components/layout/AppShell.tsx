@@ -9,7 +9,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     // it in PWA standalone; this pulls AppHeader content back below the
     // status bar/notch (PLAN-v2-fixes.md RC-1/T-B4).
     <div className="flex h-full flex-col bg-paper pt-[env(safe-area-inset-top)]">
-      <main className="flex-1 overflow-y-auto">{children}</main>
+      {/* min-h-0 is mandatory here: every page already brings its own
+          `h-full` + scroller, so this <main> never actually scrolled — but
+          removing overflow-y-auto also removes the implicit min-height:auto
+          override it gave for free. Without min-h-0 this flex item would
+          refuse to shrink below its content again and RC-3 comes back. */}
+      <main className="min-h-0 flex-1">{children}</main>
       <TabBar />
     </div>
   );
