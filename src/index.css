@@ -33,7 +33,13 @@
 html,
 body,
 #root {
-  height: 100%;
+  height: 100%; /* fallback for browsers without dvh support */
+  height: 100dvh; /* Safari tab (non-standalone): matches viewport as the URL bar shrinks/grows */
+  /* PLAN-v2-fixes.md RC-3: without this, rubber-band/scroll-chaining from an
+   * inner page scroller propagates to the document and drags the whole
+   * AppShell (including TabBar) along with it in PWA standalone mode. */
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {

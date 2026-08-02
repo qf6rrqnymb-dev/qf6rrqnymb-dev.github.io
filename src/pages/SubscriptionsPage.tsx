@@ -86,7 +86,10 @@ export function SubscriptionsPage() {
         }
       />
 
-      <div className="flex-1 overflow-y-auto pb-40">
+      {/* min-h-0: without it a flex item's default min-height:auto stops it
+          from shrinking below its content, so the list would overflow this
+          scroller instead of scrolling inside it (PLAN-v2-fixes.md T-B5). */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <IncomeBlock income={income} onEdit={() => setShowIncomeForm(true)} />
 
         {sortedSubs.length === 0 ? (
@@ -109,7 +112,11 @@ export function SubscriptionsPage() {
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-[56px] mx-auto max-w-lg">
+      {/* Last flex child of this `flex h-full flex-col` page — sits above
+          TabBar automatically, no need to hardcode TabBar's height
+          (PLAN-v2-fixes.md T-B5/D7 — the old fixed bottom-[56px] was already
+          off by 1px and would only get worse once TabBar grew via safe-area). */}
+      <div className="mx-auto w-full max-w-lg shrink-0">
         <SummarySheet
           subscriptions={sortedSubs}
           income={income}
