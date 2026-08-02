@@ -1,4 +1,162 @@
-// Placeholder — real implementation lands in T7.
+import { useState } from 'react';
+import { formatCurrency } from '../lib/currency';
+import type { BudgetEntry } from '../types/domain';
+import {
+  useBudgetEntries,
+  useBudgetPots,
+  useCreateBudgetEntry,
+  useDeleteBudgetEntry,
+  useUpdateBudgetEntry,
+  useUpdateBudgetSettings,
+} from '../hooks/useBudget';
+import { AppHeader } from '../components/layout/AppHeader';
+import { BudgetRingCard } from '../components/budget/BudgetRingCard';
+import { BudgetEntryRow } from '../components/budget/BudgetEntryRow';
+import { BudgetEntryForm } from '../components/budget/BudgetEntryForm';
+import { BudgetSettingsForm } from '../components/budget/BudgetSettingsForm';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
+
+// BudgetView.swift:107-111 — 3 fixed period choices.
+const PERIOD_OPTIONS = [
+  { value: '0', label: 'เดือนนี้' },
+  { value: '1', label: 'เดือนที่แล้ว' },
+  { value: '2', label: '2 เดือนก่อน' },
+];
+
 export function BudgetPage() {
-  return <div className="p-2xl">Budget</div>;
+  const [periodOffset, setPeriodOffset] = useState(0);
+  const { pots, isLoading, setting } = useBudgetPots(periodOffset);
+  const entriesQuery = useBudgetEntries();
+  const createEntry = useCreateBudgetEntry();
+  const updateEntry = useUpdateBudgetEntry();
+  const deleteEntry = useDeleteBudgetEntry();
+  const updateSettings = useUpdateBudgetSettings();
+
+  const [showAddEntry, setShowAddEntry] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<BudgetEntry | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
+
+  // Entries actually shown below the rings must use the SAME filtered set the
+  // rings were computed from — recompute the period boundaries via the pots
+  // result rather than re-deriving them here (avoids any chance of drift).
+  const entriesInPeriod = (entriesQuery.data ?? []).filter(
+    (e) => pots && e.entryDate >= pots.period.start && e.entryDate < pots.period.end,
+  );
+
+  if (isLoading || !pots || !setting) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="Budget" />
+        <p className="p-2xl text-ink-tertiary">กำลังโหลด...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <AppHeader
+        title="Budget"
+        action={
+          <button onClick={() => setShowSettings(true)} aria-label="ตั้งค่างบ" className="text-accent">
+            <Icon name="gear" size={22} />
+          </button>
+        }
+      />
+
+      <div className="flex-1 overflow-y-auto pb-2xl">
+        {/* progressSection — BudgetView.swift:206-248 */}
+        <div className="flex flex-col items-center gap-lg px-2xl py-lg">
+          <div className="flex w-full gap-2xl">
+            <BudgetRingCard title="เงินสด" icon="banknote" pot={pots.cash} base="accent" />
+            <BudgetRingCard title="บัตร" icon="creditcard" pot={pots.card} base="ink" />
+          </div>
+
+          {pots.subscriptionFixedCost > 0 && (
+            <p className="text-xs text-ink-tertiary">
+              รวม Subscription {formatCurrency(pots.subscriptionFixedCost)} ในฝั่งบัตร
+            </p>
+          )}
+          {/* != 0, including negative (E17 wording) */}
+          {pots.transferPoolBalance !== 0 && (
+            <p className="text-xs text-ink-tertiary">
+              รวมเงินรับโอน {formatCurrency(pots.transferPoolBalance)} ในฝั่งเงินสด
+            </p>
+          )}
+          <p className="text-sm text-ink-quaternary">รีเซ็ต {pots.resetLabel}</p>
+        </div>
+
+        <div className="px-2xl">
+          <Button onClick={() => setShowAddEntry(true)} className="flex items-center justify-center gap-xs">
+            <Icon name="plus" size={18} />
+            เพิ่มรายการ
+          </Button>
+        </div>
+
+        <div className="px-2xl pt-lg">
+          <p className="mb-sm text-xs text-ink-tertiary">ประวัติรายการ</p>
+          <SegmentedControl
+            options={PERIOD_OPTIONS}
+            value={String(periodOffset)}
+            onChange={(v) => setPeriodOffset(Number(v))}
+          />
+        </div>
+
+        <div className="px-2xl">
+          {entriesInPeriod.length === 0 ? (
+            <EmptyState icon="chart-pie" title="ยังไม่มีรายการในรอบนี้" hint="" />
+          ) : (
+            <div className="divide-y divide-ink-hairline">
+              {entriesInPeriod.map((entry) => (
+                <BudgetEntryRow
+                  key={entry.id}
+                  entry={entry}
+                  onEdit={() => setEditingEntry(entry)}
+                  onDelete={() => deleteEntry.mutate(entry.id)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showAddEntry && (
+        <BudgetEntryForm
+          onSave={(input) => {
+            createEntry.mutate(input);
+            setShowAddEntry(false);
+          }}
+          onClose={() => setShowAddEntry(false)}
+        />
+      )}
+
+      {editingEntry && (
+        <BudgetEntryForm
+          initial={editingEntry}
+          onSave={(input) => {
+            updateEntry.mutate({ id: editingEntry.id, input });
+            setEditingEntry(null);
+          }}
+          onDelete={() => {
+            deleteEntry.mutate(editingEntry.id);
+            setEditingEntry(null);
+          }}
+          onClose={() => setEditingEntry(null)}
+        />
+      )}
+
+      {showSettings && (
+        <BudgetSettingsForm
+          setting={setting}
+          onSave={(input) => {
+            updateSettings.mutate({ id: setting.id, input });
+            setShowSettings(false);
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+    </div>
+  );
 }
