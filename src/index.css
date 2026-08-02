@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens — PLAN.md §1.8 (consolidated from design-system-audit.md §9).
+ * Values are "R G B" (no commas, no rgb()) so tailwind.config.js can compose them as
+ * `rgb(var(--color-x) / <alpha-value>)` and support opacity modifiers like `text-ink/70`.
+ *
+ * Dark variants for accent/danger/warning did not exist in the iOS app (audit §9 item 5) —
+ * these are new values the planner picked. Verified >= 4.5:1 contrast on #1E1D1B background:
+ *   accent  #6FA396 on #1E1D1B → ~5.9:1
+ *   danger  #D96A6A on #1E1D1B → ~5.0:1
+ *   warning #FFB040 on #1E1D1B → ~9.3:1
+ * (all pass WCAG AA for normal text; see builder handoff report for the calculation)
+ */
+:root {
+  --color-paper: 247 244 237; /* #F7F4ED */
+  --color-ink: 44 38 30; /* #2C261E */
+  --color-accent: 63 110 100; /* #3F6E64 */
+  --color-danger: 179 58 58; /* #B33A3A */
+  --color-warning: 255 149 0; /* #FF9500 */
+}
+
+:root.dark {
+  --color-paper: 30 29 27; /* #1E1D1B */
+  --color-ink: 235 231 225; /* #EBE7E1 */
+  --color-accent: 111 163 150; /* #6FA396 */
+  --color-danger: 217 106 106; /* #D96A6A */
+  --color-warning: 255 176 64; /* #FFB040 */
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  @apply bg-paper text-ink-primary font-mono;
+  /* Numerals/labels are monospace app-wide (audit §9-7); prose opts into font-sans. */
+  -webkit-font-smoothing: antialiased;
+}
