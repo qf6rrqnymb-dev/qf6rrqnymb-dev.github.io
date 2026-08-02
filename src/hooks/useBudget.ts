@@ -77,6 +77,12 @@ export function useBudgetPots(periodOffset: number) {
 
   const isLoading =
     entriesQuery.isLoading || subscriptionsQuery.isLoading || transfersQuery.isLoading || settingsQuery.isLoading;
+  // REVIEW.md MAJOR finding: BudgetPage used to only check `isLoading`, so a
+  // genuine query failure (isLoading false, data still undefined) fell through
+  // to the "กำลังโหลด..." branch forever instead of showing an error. `isError`
+  // must be checked as its own state, distinct from both loading and success.
+  const isError =
+    entriesQuery.isError || subscriptionsQuery.isError || transfersQuery.isError || settingsQuery.isError;
   const error = entriesQuery.error ?? subscriptionsQuery.error ?? transfersQuery.error ?? settingsQuery.error;
 
   const pots =
@@ -90,5 +96,14 @@ export function useBudgetPots(periodOffset: number) {
         })
       : null;
 
-  return { pots, isLoading, error, setting: settingsQuery.data };
+  // Retries all four underlying queries — used by the "ลองใหม่" button in
+  // BudgetPage's error state.
+  function refetch() {
+    entriesQuery.refetch();
+    subscriptionsQuery.refetch();
+    transfersQuery.refetch();
+    settingsQuery.refetch();
+  }
+
+  return { pots, isLoading, isError, error, setting: settingsQuery.data, refetch };
 }

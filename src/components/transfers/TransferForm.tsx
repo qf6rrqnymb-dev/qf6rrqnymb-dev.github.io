@@ -28,9 +28,20 @@ interface TransferFormProps {
   onSave: (input: TransferInput) => void;
   onDelete?: () => void;
   onClose: () => void;
+  /** Error from the mutation (onError), passed down by TransfersPage. */
+  submitError?: string;
+  /** True while this form's mutation is in flight (see SubscriptionForm for rationale). */
+  isSaving?: boolean;
 }
 
-export function TransferForm({ initial, onSave, onDelete, onClose }: TransferFormProps) {
+export function TransferForm({
+  initial,
+  onSave,
+  onDelete,
+  onClose,
+  submitError,
+  isSaving = false,
+}: TransferFormProps) {
   const isNew = !initial;
   const direction = initial?.direction ?? 'incoming';
   const isIncoming = direction === 'incoming';
@@ -42,6 +53,7 @@ export function TransferForm({ initial, onSave, onDelete, onClose }: TransferFor
   const [dateValue, setDateValue] = useState(toDatetimeLocalValue(initial?.entryDate ?? new Date()));
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState('');
+  const displayError = error || submitError;
 
   function handleSave() {
     // AddTransferView.swift:92-105
@@ -55,6 +67,7 @@ export function TransferForm({ initial, onSave, onDelete, onClose }: TransferFor
       setError('ยอดเงินต้องมากกว่า 0');
       return;
     }
+    setError('');
     onSave({
       name: trimmedName,
       amount,
@@ -69,8 +82,8 @@ export function TransferForm({ initial, onSave, onDelete, onClose }: TransferFor
       title={title}
       onClose={onClose}
       headerAction={
-        <button onClick={handleSave} className="font-bold text-accent">
-          บันทึก
+        <button onClick={handleSave} disabled={isSaving} className="font-bold text-accent disabled:opacity-40">
+          {isSaving ? 'กำลังบันทึก...' : 'บันทึก'}
         </button>
       }
     >
@@ -106,10 +119,10 @@ export function TransferForm({ initial, onSave, onDelete, onClose }: TransferFor
           />
         </div>
 
-        {error && <ErrorText>{error}</ErrorText>}
+        {displayError && <ErrorText>{displayError}</ErrorText>}
 
         {!isNew && onDelete && (
-          <Button variant="destructive" onClick={onDelete}>
+          <Button variant="destructive" onClick={onDelete} disabled={isSaving}>
             ลบรายการ
           </Button>
         )}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sortByMonthlyDesc } from '../domain/subscription';
+import { getErrorMessage } from '../lib/errors';
 import type { Subscription } from '../types/domain';
 import {
   useCreateSubscription,
@@ -15,6 +16,8 @@ import { IncomeBlock } from '../components/subscriptions/IncomeBlock';
 import { IncomeForm } from '../components/subscriptions/IncomeForm';
 import { SummarySheet } from '../components/subscriptions/SummarySheet';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { ErrorBanner } from '../components/ui/ErrorBanner';
 import { Icon } from '../components/ui/Icon';
 
 export function SubscriptionsPage() {
@@ -29,6 +32,43 @@ export function SubscriptionsPage() {
   const [editingSub, setEditingSub] = useState<Subscription | null>(null);
   const [showIncomeForm, setShowIncomeForm] = useState(false);
   const [summaryExpanded, setSummaryExpanded] = useState(false);
+  // Only one form modal is ever open at a time on this page, so one error slot
+  // per "kind" is enough — cleared whenever a modal opens/closes/retries.
+  const [formError, setFormError] = useState('');
+  // Row-level deletes have no modal to keep open on failure — surfaced via a
+  // dismissible top banner instead (REVIEW.md MAJOR finding).
+  const [bannerError, setBannerError] = useState('');
+
+  // REVIEW.md MAJOR finding: this page used to fall straight through to
+  // `?? []`, so a failed query looked exactly like "no subscriptions yet".
+  // isLoading / isError / success-with-data must be three distinct states.
+  const isLoading = subscriptionsQuery.isLoading || settingsQuery.isLoading;
+  const isError = subscriptionsQuery.isError || settingsQuery.isError;
+  const queryError = subscriptionsQuery.error ?? settingsQuery.error;
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="Subscriptions" />
+        <p className="p-2xl text-ink-tertiary">กำลังโหลด...</p>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="Subscriptions" />
+        <ErrorState
+          error={queryError}
+          onRetry={() => {
+            subscriptionsQuery.refetch();
+            settingsQuery.refetch();
+          }}
+        />
+      </div>
+    );
+  }
 
   // DashboardView.swift:27-29 — sorted by monthlyAmount desc, not createdAt.
   const sortedSubs = sortByMonthlyDesc(subscriptionsQuery.data ?? []);
@@ -36,6 +76,7 @@ export function SubscriptionsPage() {
 
   return (
     <div className="flex h-full flex-col">
+      {bannerError && <ErrorBanner message={bannerError} onDismiss={() => setBannerError('')} />}
       <AppHeader
         title="Subscriptions"
         action={
@@ -57,7 +98,11 @@ export function SubscriptionsPage() {
                 key={sub.id}
                 sub={sub}
                 onEdit={() => setEditingSub(sub)}
-                onDelete={() => deleteMutation.mutate(sub.id)}
+                onDelete={() =>
+                  deleteMutation.mutate(sub.id, {
+                    onError: (err) => setBannerError(getErrorMessage(err)),
+                  })
+                }
               />
             ))}
           </div>
@@ -75,42 +120,79 @@ export function SubscriptionsPage() {
 
       {showAddForm && (
         <SubscriptionForm
+          submitError={formError}
+          isSaving={createMutation.isPending}
           onSave={(input) => {
-            createMutation.mutate(input);
-            setShowAddForm(false);
+            setFormError('');
+            // Wait for the mutation's result before closing — a failed insert
+            // must NOT look identical to a successful one (REVIEW.md MAJOR finding).
+            createMutation.mutate(input, {
+              onSuccess: () => setShowAddForm(false),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setShowAddForm(false)}
+          onClose={() => {
+            setShowAddForm(false);
+            setFormError('');
+          }}
         />
       )}
 
       {editingSub && (
         <SubscriptionForm
           initial={editingSub}
+          submitError={formError}
+          isSaving={updateMutation.isPending || deleteMutation.isPending}
           onSave={(input) => {
-            updateMutation.mutate({ id: editingSub.id, input });
-            setEditingSub(null);
+            setFormError('');
+            updateMutation.mutate(
+              { id: editingSub.id, input },
+              {
+                onSuccess: () => setEditingSub(null),
+                onError: (err) => setFormError(getErrorMessage(err)),
+              },
+            );
           }}
           onDelete={() => {
-            deleteMutation.mutate(editingSub.id);
-            setEditingSub(null);
+            setFormError('');
+            deleteMutation.mutate(editingSub.id, {
+              onSuccess: () => setEditingSub(null),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setEditingSub(null)}
+          onClose={() => {
+            setEditingSub(null);
+            setFormError('');
+          }}
         />
       )}
 
       {showIncomeForm && (
         <IncomeForm
           initialIncome={income}
+          submitError={formError}
+          isSaving={updateSettingsMutation.isPending}
           onSave={(value) => {
-            if (settingsQuery.data) {
-              updateSettingsMutation.mutate({
-                id: settingsQuery.data.id,
-                input: { monthlyIncome: value },
-              });
+            setFormError('');
+            // REVIEW.md MINOR finding: settingsQuery.data could still be
+            // undefined here on a first-load race — surface that instead of
+            // silently no-op-ing and closing the modal as if it saved.
+            if (!settingsQuery.data) {
+              setFormError('ยังโหลดข้อมูลไม่เสร็จ กรุณาลองใหม่อีกครั้ง');
+              return;
             }
-            setShowIncomeForm(false);
+            updateSettingsMutation.mutate(
+              { id: settingsQuery.data.id, input: { monthlyIncome: value } },
+              {
+                onSuccess: () => setShowIncomeForm(false),
+                onError: (err) => setFormError(getErrorMessage(err)),
+              },
+            );
           }}
-          onClose={() => setShowIncomeForm(false)}
+          onClose={() => {
+            setShowIncomeForm(false);
+            setFormError('');
+          }}
         />
       )}
     </div>

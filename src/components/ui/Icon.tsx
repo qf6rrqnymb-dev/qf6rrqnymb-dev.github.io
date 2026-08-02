@@ -28,7 +28,8 @@ export type IconName =
   | 'chart-pie'
   | 'transfer-arrows'
   | 'chevron-down'
-  | 'chevron-up';
+  | 'chevron-up'
+  | 'alert';
 
 const PATHS: Record<IconName, string> = {
   'theme-system': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 1 0-18Z M12 3v18',
@@ -54,6 +55,7 @@ const PATHS: Record<IconName, string> = {
   'transfer-arrows': 'M7 7h11l-3-3M17 17H6l3 3',
   'chevron-down': 'm6 9 6 6 6-6',
   'chevron-up': 'm18 15-6-6-6 6',
+  alert: 'M12 3 2 21h20L12 3Z M12 10v5M12 18h.01',
 };
 
 interface IconProps {

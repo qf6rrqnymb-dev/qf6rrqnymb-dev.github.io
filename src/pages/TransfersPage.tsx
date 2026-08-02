@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { computePoolBalance } from '../domain/transfers';
 import { formatCurrency } from '../lib/currency';
+import { getErrorMessage } from '../lib/errors';
 import type { TransferEntry } from '../types/domain';
 import {
   useCreateTransfer,
@@ -13,6 +14,8 @@ import { TransferRow } from '../components/transfers/TransferRow';
 import { TransferForm } from '../components/transfers/TransferForm';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { ErrorBanner } from '../components/ui/ErrorBanner';
 import { Icon } from '../components/ui/Icon';
 
 export function TransfersPage() {
@@ -23,6 +26,32 @@ export function TransfersPage() {
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TransferEntry | null>(null);
+  // Only one form modal is ever open at a time on this page.
+  const [formError, setFormError] = useState('');
+  // Row-level deletes have no modal to keep open on failure — surfaced via a
+  // dismissible top banner instead (REVIEW.md MAJOR finding).
+  const [bannerError, setBannerError] = useState('');
+
+  if (transfersQuery.isLoading) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="รับโอน" />
+        <p className="p-2xl text-ink-tertiary">กำลังโหลด...</p>
+      </div>
+    );
+  }
+
+  // REVIEW.md MAJOR finding: this page used to fall straight through to
+  // `?? []`, so a failed query looked exactly like "no transfers yet" instead
+  // of an error the user could retry.
+  if (transfersQuery.isError) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="รับโอน" />
+        <ErrorState error={transfersQuery.error} onRetry={() => transfersQuery.refetch()} />
+      </div>
+    );
+  }
 
   const entries = transfersQuery.data ?? [];
   // Same computePoolBalance used by BudgetPage's effectiveCashLimit (PLAN.md §1.4) — never duplicated.
@@ -30,6 +59,7 @@ export function TransfersPage() {
 
   return (
     <div className="flex h-full flex-col">
+      {bannerError && <ErrorBanner message={bannerError} onDismiss={() => setBannerError('')} />}
       <AppHeader title="รับโอน" />
 
       <div className="flex-1 overflow-y-auto pb-2xl">
@@ -64,7 +94,11 @@ export function TransfersPage() {
                     key={entry.id}
                     entry={entry}
                     onEdit={() => setEditingEntry(entry)}
-                    onDelete={() => deleteMutation.mutate(entry.id)}
+                    onDelete={() =>
+                      deleteMutation.mutate(entry.id, {
+                        onError: (err) => setBannerError(getErrorMessage(err)),
+                      })
+                    }
                   />
                 ))}
               </div>
@@ -75,26 +109,50 @@ export function TransfersPage() {
 
       {showAddForm && (
         <TransferForm
+          submitError={formError}
+          isSaving={createMutation.isPending}
           onSave={(input) => {
-            createMutation.mutate(input);
-            setShowAddForm(false);
+            setFormError('');
+            // Wait for the result before closing — a failed insert must NOT
+            // look identical to a successful one (REVIEW.md MAJOR finding).
+            createMutation.mutate(input, {
+              onSuccess: () => setShowAddForm(false),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setShowAddForm(false)}
+          onClose={() => {
+            setShowAddForm(false);
+            setFormError('');
+          }}
         />
       )}
 
       {editingEntry && (
         <TransferForm
           initial={editingEntry}
+          submitError={formError}
+          isSaving={updateMutation.isPending || deleteMutation.isPending}
           onSave={(input) => {
-            updateMutation.mutate({ id: editingEntry.id, input });
-            setEditingEntry(null);
+            setFormError('');
+            updateMutation.mutate(
+              { id: editingEntry.id, input },
+              {
+                onSuccess: () => setEditingEntry(null),
+                onError: (err) => setFormError(getErrorMessage(err)),
+              },
+            );
           }}
           onDelete={() => {
-            deleteMutation.mutate(editingEntry.id);
-            setEditingEntry(null);
+            setFormError('');
+            deleteMutation.mutate(editingEntry.id, {
+              onSuccess: () => setEditingEntry(null),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setEditingEntry(null)}
+          onClose={() => {
+            setEditingEntry(null);
+            setFormError('');
+          }}
         />
       )}
     </div>

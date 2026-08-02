@@ -40,9 +40,20 @@ interface BudgetEntryFormProps {
   onSave: (input: BudgetEntryInput) => void;
   onDelete?: () => void;
   onClose: () => void;
+  /** Error from the mutation (onError), passed down by BudgetPage. */
+  submitError?: string;
+  /** True while this form's mutation is in flight (see SubscriptionForm for rationale). */
+  isSaving?: boolean;
 }
 
-export function BudgetEntryForm({ initial, onSave, onDelete, onClose }: BudgetEntryFormProps) {
+export function BudgetEntryForm({
+  initial,
+  onSave,
+  onDelete,
+  onClose,
+  submitError,
+  isSaving = false,
+}: BudgetEntryFormProps) {
   const isNew = !initial;
   const [name, setName] = useState(initial?.name ?? '');
   const [amountText, setAmountText] = useState(initial && initial.amount > 0 ? String(initial.amount) : '');
@@ -52,6 +63,7 @@ export function BudgetEntryForm({ initial, onSave, onDelete, onClose }: BudgetEn
   const [dateValue, setDateValue] = useState(toDatetimeLocalValue(initial?.entryDate ?? new Date()));
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState('');
+  const displayError = error || submitError;
 
   function handleSave() {
     // AddBudgetEntryView.swift:105-121
@@ -65,6 +77,7 @@ export function BudgetEntryForm({ initial, onSave, onDelete, onClose }: BudgetEn
       setError('ยอดเงินต้องมากกว่า 0');
       return;
     }
+    setError('');
     onSave({
       name: trimmedName,
       amount,
@@ -80,8 +93,8 @@ export function BudgetEntryForm({ initial, onSave, onDelete, onClose }: BudgetEn
       title={isNew ? 'เพิ่มรายการ' : 'แก้ไขรายการ'}
       onClose={onClose}
       headerAction={
-        <button onClick={handleSave} className="font-bold text-accent">
-          บันทึก
+        <button onClick={handleSave} disabled={isSaving} className="font-bold text-accent disabled:opacity-40">
+          {isSaving ? 'กำลังบันทึก...' : 'บันทึก'}
         </button>
       }
     >
@@ -136,10 +149,10 @@ export function BudgetEntryForm({ initial, onSave, onDelete, onClose }: BudgetEn
           />
         </div>
 
-        {error && <ErrorText>{error}</ErrorText>}
+        {displayError && <ErrorText>{displayError}</ErrorText>}
 
         {!isNew && onDelete && (
-          <Button variant="destructive" onClick={onDelete}>
+          <Button variant="destructive" onClick={onDelete} disabled={isSaving}>
             ลบรายการ
           </Button>
         )}

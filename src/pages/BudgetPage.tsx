@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatCurrency } from '../lib/currency';
+import { getErrorMessage } from '../lib/errors';
 import type { BudgetEntry } from '../types/domain';
 import {
   useBudgetEntries,
@@ -17,6 +18,8 @@ import { BudgetSettingsForm } from '../components/budget/BudgetSettingsForm';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState } from '../components/ui/ErrorState';
+import { ErrorBanner } from '../components/ui/ErrorBanner';
 import { Icon } from '../components/ui/Icon';
 
 // BudgetView.swift:107-111 — 3 fixed period choices.
@@ -28,7 +31,7 @@ const PERIOD_OPTIONS = [
 
 export function BudgetPage() {
   const [periodOffset, setPeriodOffset] = useState(0);
-  const { pots, isLoading, setting } = useBudgetPots(periodOffset);
+  const { pots, isLoading, isError, error, setting, refetch } = useBudgetPots(periodOffset);
   const entriesQuery = useBudgetEntries();
   const createEntry = useCreateBudgetEntry();
   const updateEntry = useUpdateBudgetEntry();
@@ -38,6 +41,11 @@ export function BudgetPage() {
   const [showAddEntry, setShowAddEntry] = useState(false);
   const [editingEntry, setEditingEntry] = useState<BudgetEntry | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  // Only one form modal is ever open at a time on this page.
+  const [formError, setFormError] = useState('');
+  // Row-level entry deletes have no modal to keep open on failure — surfaced
+  // via a dismissible top banner instead (REVIEW.md MAJOR finding).
+  const [bannerError, setBannerError] = useState('');
 
   // Entries actually shown below the rings must use the SAME filtered set the
   // rings were computed from — recompute the period boundaries via the pots
@@ -46,7 +54,7 @@ export function BudgetPage() {
     (e) => pots && e.entryDate >= pots.period.start && e.entryDate < pots.period.end,
   );
 
-  if (isLoading || !pots || !setting) {
+  if (isLoading) {
     return (
       <div className="flex h-full flex-col">
         <AppHeader title="Budget" />
@@ -55,8 +63,22 @@ export function BudgetPage() {
     );
   }
 
+  // REVIEW.md MAJOR finding: the old check was `isLoading || !pots || !setting`
+  // — once loading finished, a genuine query failure left `pots`/`setting`
+  // permanently null/undefined, so the page got stuck showing "กำลังโหลด..."
+  // forever instead of an error. isError must be its own branch.
+  if (isError || !pots || !setting) {
+    return (
+      <div className="flex h-full flex-col">
+        <AppHeader title="Budget" />
+        <ErrorState error={error} onRetry={refetch} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
+      {bannerError && <ErrorBanner message={bannerError} onDismiss={() => setBannerError('')} />}
       <AppHeader
         title="Budget"
         action={
@@ -114,7 +136,11 @@ export function BudgetPage() {
                   key={entry.id}
                   entry={entry}
                   onEdit={() => setEditingEntry(entry)}
-                  onDelete={() => deleteEntry.mutate(entry.id)}
+                  onDelete={() =>
+                    deleteEntry.mutate(entry.id, {
+                      onError: (err) => setBannerError(getErrorMessage(err)),
+                    })
+                  }
                 />
               ))}
             </div>
@@ -124,37 +150,72 @@ export function BudgetPage() {
 
       {showAddEntry && (
         <BudgetEntryForm
+          submitError={formError}
+          isSaving={createEntry.isPending}
           onSave={(input) => {
-            createEntry.mutate(input);
-            setShowAddEntry(false);
+            setFormError('');
+            // Wait for the result before closing — a failed insert must NOT
+            // look identical to a successful one (REVIEW.md MAJOR finding).
+            createEntry.mutate(input, {
+              onSuccess: () => setShowAddEntry(false),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setShowAddEntry(false)}
+          onClose={() => {
+            setShowAddEntry(false);
+            setFormError('');
+          }}
         />
       )}
 
       {editingEntry && (
         <BudgetEntryForm
           initial={editingEntry}
+          submitError={formError}
+          isSaving={updateEntry.isPending || deleteEntry.isPending}
           onSave={(input) => {
-            updateEntry.mutate({ id: editingEntry.id, input });
-            setEditingEntry(null);
+            setFormError('');
+            updateEntry.mutate(
+              { id: editingEntry.id, input },
+              {
+                onSuccess: () => setEditingEntry(null),
+                onError: (err) => setFormError(getErrorMessage(err)),
+              },
+            );
           }}
           onDelete={() => {
-            deleteEntry.mutate(editingEntry.id);
-            setEditingEntry(null);
+            setFormError('');
+            deleteEntry.mutate(editingEntry.id, {
+              onSuccess: () => setEditingEntry(null),
+              onError: (err) => setFormError(getErrorMessage(err)),
+            });
           }}
-          onClose={() => setEditingEntry(null)}
+          onClose={() => {
+            setEditingEntry(null);
+            setFormError('');
+          }}
         />
       )}
 
       {showSettings && (
         <BudgetSettingsForm
           setting={setting}
+          submitError={formError}
+          isSaving={updateSettings.isPending}
           onSave={(input) => {
-            updateSettings.mutate({ id: setting.id, input });
-            setShowSettings(false);
+            setFormError('');
+            updateSettings.mutate(
+              { id: setting.id, input },
+              {
+                onSuccess: () => setShowSettings(false),
+                onError: (err) => setFormError(getErrorMessage(err)),
+              },
+            );
           }}
-          onClose={() => setShowSettings(false)}
+          onClose={() => {
+            setShowSettings(false);
+            setFormError('');
+          }}
         />
       )}
     </div>

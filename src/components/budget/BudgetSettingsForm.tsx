@@ -27,14 +27,25 @@ interface BudgetSettingsFormProps {
   setting: BudgetSetting;
   onSave: (input: BudgetSettingUpdateInput) => void;
   onClose: () => void;
+  /** Error from the mutation (onError), passed down by BudgetPage. */
+  submitError?: string;
+  /** True while this form's mutation is in flight (see SubscriptionForm for rationale). */
+  isSaving?: boolean;
 }
 
-export function BudgetSettingsForm({ setting, onSave, onClose }: BudgetSettingsFormProps) {
+export function BudgetSettingsForm({
+  setting,
+  onSave,
+  onClose,
+  submitError,
+  isSaving = false,
+}: BudgetSettingsFormProps) {
   const [cashText, setCashText] = useState(String(setting.cashMonthlyLimit));
   const [cardText, setCardText] = useState(String(setting.cardMonthlyLimit));
   const [resetDay, setResetDay] = useState(setting.resetDay);
   const [threshold, setThreshold] = useState(setting.warningThreshold);
   const [error, setError] = useState('');
+  const displayError = error || submitError;
 
   function handleSave() {
     const cash = parseAmount(cashText);
@@ -47,6 +58,7 @@ export function BudgetSettingsForm({ setting, onSave, onClose }: BudgetSettingsF
       setError('วงเงินบัตรต้องมากกว่า 0');
       return;
     }
+    setError('');
     onSave({
       cashMonthlyLimit: cash,
       cardMonthlyLimit: card,
@@ -60,8 +72,8 @@ export function BudgetSettingsForm({ setting, onSave, onClose }: BudgetSettingsF
       title="ตั้งค่างบ"
       onClose={onClose}
       headerAction={
-        <button onClick={handleSave} className="font-bold text-accent">
-          เสร็จ
+        <button onClick={handleSave} disabled={isSaving} className="font-bold text-accent disabled:opacity-40">
+          {isSaving ? 'กำลังบันทึก...' : 'เสร็จ'}
         </button>
       }
     >
@@ -85,7 +97,7 @@ export function BudgetSettingsForm({ setting, onSave, onClose }: BudgetSettingsF
             แจ้งเตือนแยกกันเมื่อวงเงินสดหรือวงบัตรเหลือต่ำกว่าเปอร์เซ็นต์ที่ตั้งไว้
           </p>
         </div>
-        {error && <ErrorText>{error}</ErrorText>}
+        {displayError && <ErrorText>{displayError}</ErrorText>}
       </div>
     </Modal>
   );

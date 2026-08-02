@@ -29,9 +29,26 @@ interface SubscriptionFormProps {
   onSave: (input: SubscriptionInput) => void;
   onDelete?: () => void;
   onClose: () => void;
+  /** Error from the mutation (onError), passed down by the page — kept
+   *  separate from local validation `error` so a stale client-side message
+   *  doesn't linger after the user fixes the input and the server rejects it
+   *  for a different reason (or vice versa). */
+  submitError?: string;
+  /** True while the mutation this form triggered is in flight — disables the
+   *  save/delete buttons so the modal can stay open without allowing a
+   *  duplicate submit (REVIEW.md MAJOR finding: modal must wait for the
+   *  result before closing). */
+  isSaving?: boolean;
 }
 
-export function SubscriptionForm({ initial, onSave, onDelete, onClose }: SubscriptionFormProps) {
+export function SubscriptionForm({
+  initial,
+  onSave,
+  onDelete,
+  onClose,
+  submitError,
+  isSaving = false,
+}: SubscriptionFormProps) {
   const isNew = !initial;
   const [name, setName] = useState(initial?.name ?? '');
   const [priceText, setPriceText] = useState(initial && initial.price > 0 ? String(initial.price) : '');
@@ -41,6 +58,7 @@ export function SubscriptionForm({ initial, onSave, onDelete, onClose }: Subscri
   const [error, setError] = useState('');
 
   const parsedPrice = parseAmount(priceText);
+  const displayError = error || submitError;
 
   function handleSave() {
     // AddSubscriptionView.swift:123-136 — trim name, strip "," from price, require > 0.
@@ -53,6 +71,7 @@ export function SubscriptionForm({ initial, onSave, onDelete, onClose }: Subscri
       setError('ราคาต้องมากกว่า 0');
       return;
     }
+    setError(''); // clear any stale local validation message before handing off to the mutation
     onSave({ name: trimmedName, price: parsedPrice, frequency, billingDay, notifyDaysBefore });
   }
 
@@ -61,8 +80,8 @@ export function SubscriptionForm({ initial, onSave, onDelete, onClose }: Subscri
       title={isNew ? 'เพิ่ม Subscription' : 'แก้ไข Subscription'}
       onClose={onClose}
       headerAction={
-        <button onClick={handleSave} className="font-bold text-accent">
-          บันทึก
+        <button onClick={handleSave} disabled={isSaving} className="font-bold text-accent disabled:opacity-40">
+          {isSaving ? 'กำลังบันทึก...' : 'บันทึก'}
         </button>
       }
     >
@@ -106,10 +125,10 @@ export function SubscriptionForm({ initial, onSave, onDelete, onClose }: Subscri
           </div>
         )}
 
-        {error && <ErrorText>{error}</ErrorText>}
+        {displayError && <ErrorText>{displayError}</ErrorText>}
 
         {!isNew && onDelete && (
-          <Button variant="destructive" onClick={onDelete}>
+          <Button variant="destructive" onClick={onDelete} disabled={isSaving}>
             ลบ Subscription
           </Button>
         )}
